@@ -767,20 +767,35 @@ struct FAQListScrollView: View {
     @Bindable var viewModel: FAQListViewModel
 
     var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 28) {
-                ForEach(viewModel.filteredTopics) { topic in
-                    TopicSection(topic: topic, viewModel: viewModel)
-                }
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 28) {
+                    ForEach(viewModel.filteredTopics) { topic in
+                        TopicSection(topic: topic, viewModel: viewModel)
+                            .id(topic.id)
+                    }
 
-                if viewModel.filteredTopics.isEmpty && !viewModel.searchQuery.isEmpty {
-                    EmptyResultsView(query: viewModel.searchQuery)
-                        .padding(.top, 60)
+                    if viewModel.filteredTopics.isEmpty && !viewModel.searchQuery.isEmpty {
+                        EmptyResultsView(query: viewModel.searchQuery)
+                            .padding(.top, 60)
+                    }
                 }
+                .padding(.horizontal, 20)
+                .padding(.top, 16)
+                .padding(.bottom, 32)
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 16)
-            .padding(.bottom, 32)
+            // The target can be set before or after this view appears — handle both.
+            .onAppear { scrollToTarget(with: proxy) }
+            .onChange(of: viewModel.scrollTarget) { _, _ in scrollToTarget(with: proxy) }
+        }
+    }
+
+    private func scrollToTarget(with proxy: ScrollViewProxy) {
+        guard let target = viewModel.scrollTarget else { return }
+        // Defer one turn so freshly configured sections exist before scrolling.
+        Task { @MainActor in
+            proxy.scrollTo(target, anchor: .top)
+            viewModel.scrollTarget = nil
         }
     }
 }

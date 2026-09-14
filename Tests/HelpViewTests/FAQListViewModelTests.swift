@@ -55,6 +55,47 @@ final class FAQListViewModelTests: XCTestCase {
         XCTAssertTrue(viewModel.filteredTopics.isEmpty)
     }
 
+    // MARK: - Initial Topic Tests
+
+    func testScrollToTopicMatchesRawTopicName() {
+        viewModel.configure(with: testFAQs)
+
+        viewModel.scrollToTopic(named: "Support", localize: { $0 })
+
+        XCTAssertEqual(viewModel.scrollTarget, "Support")
+    }
+
+    func testScrollToTopicMatchesLocalizedTitle() {
+        // Topic titles are localized at load time, so a host passing the
+        // untranslated name must still land on the translated section.
+        viewModel.configure(with: [FAQ(title: "Q", details: "A", topic: "Dépannage")])
+
+        viewModel.scrollToTopic(named: "Troubleshooting",
+                                localize: { $0 == "Troubleshooting" ? "Dépannage" : $0 })
+
+        XCTAssertEqual(viewModel.scrollTarget, "Dépannage")
+    }
+
+    func testScrollToUnknownTopicLeavesTargetNil() {
+        viewModel.configure(with: testFAQs)
+
+        viewModel.scrollToTopic(named: "Billing", localize: { $0 })
+
+        XCTAssertNil(viewModel.scrollTarget)
+    }
+
+    func testScrollToTopicClearsActiveSearchSoTheSectionIsVisible() {
+        viewModel.configure(with: testFAQs)
+        viewModel.searchQuery = "password"
+        viewModel.filteredTopics = []
+
+        viewModel.scrollToTopic(named: "Support", localize: { $0 })
+
+        XCTAssertEqual(viewModel.searchQuery, "")
+        XCTAssertEqual(viewModel.filteredTopics.count, viewModel.topics.count)
+        XCTAssertEqual(viewModel.scrollTarget, "Support")
+    }
+
     // MARK: - FAQ Toggle Tests
 
     func testToggleFAQ() {

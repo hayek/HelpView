@@ -14,6 +14,9 @@ class FAQListViewModel {
     var topicOrder: [String]?
     var localization: String = "Localizable"
 
+    /// Topic section the list should scroll to next. The list resets it to nil once it has scrolled.
+    var scrollTarget: Topic.ID?
+
     private let aiHelper = AIHelper()
     private var currentSearchTask: Task<Void, Never>?
 
@@ -92,6 +95,19 @@ class FAQListViewModel {
             let searchResults = aiHelper.searchFAQs(query: searchQuery)
             filteredTopics = FAQLoader.organizeIntoTopics(searchResults, topicOrder: topicOrder, localization: localization)
         }
+    }
+
+    /// Requests a scroll to the section for `rawTopic`, the untranslated topic name from the FAQ file.
+    ///
+    /// Topic titles are localized at load time, so `localize` must map the raw name the same way.
+    /// An active search is cleared first so the section is actually on screen. Unknown topics are ignored.
+    func scrollToTopic(named rawTopic: String, localize: (String) -> String) {
+        let localized = localize(rawTopic)
+        guard let topic = topics.first(where: { $0.title == localized || $0.title == rawTopic }) else { return }
+        if !searchQuery.isEmpty || filteredTopics.count != topics.count {
+            clearSearch()
+        }
+        scrollTarget = topic.id
     }
 
     func clearSearch() {

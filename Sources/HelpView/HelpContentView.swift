@@ -125,6 +125,7 @@ public struct HelpContentView: View {
     private let bundle: Bundle
     private let localization: String
     private let appContext: String?
+    private let initialTopic: String?
 
     /// Creates an embeddable help content view for custom navigation flows.
     ///
@@ -143,6 +144,9 @@ public struct HelpContentView: View {
     ///   - appContext: Optional short description of the host app, fed into the AI search system prompt
     ///     so the model can interpret vague or informal user queries (e.g. "it's not working") in the
     ///     context of this specific app. Kept short — capped at ~600 characters internally.
+    ///   - initialTopic: Optional topic name, exactly as written in the FAQ file (untranslated), to scroll to
+    ///     when the view appears — e.g. `"Troubleshooting"` to deep-link from an error screen.
+    ///     Matching works in every language. Unknown topics are ignored.
     ///
     /// ## Example
     ///
@@ -161,6 +165,9 @@ public struct HelpContentView: View {
     ///     named: "app_help",
     ///     appContext: "Acme Notes — a markdown note-taking app for macOS and iOS."
     /// )
+    ///
+    /// // Opening scrolled to a topic section
+    /// HelpContentView(named: "app_help", initialTopic: "Troubleshooting")
     /// ```
     ///
     /// ## Notes
@@ -168,11 +175,12 @@ public struct HelpContentView: View {
     /// - The view automatically loads FAQ data when it appears
     /// - Search field placement adapts to the platform (toolbar on iOS, bottom on macOS)
     /// - AI features activate automatically when Apple Intelligence is available
-    public init(named filename: String, bundle: Bundle = .main, localization: String = "Localizable", appContext: String? = nil) {
+    public init(named filename: String, bundle: Bundle = .main, localization: String = "Localizable", appContext: String? = nil, initialTopic: String? = nil) {
         self.filename = filename
         self.bundle = bundle
         self.localization = localization
         self.appContext = appContext
+        self.initialTopic = initialTopic
     }
 
     public var body: some View {
@@ -202,6 +210,11 @@ public struct HelpContentView: View {
         .onAppear {
             let (faqs, topicOrder) = FAQLoader.load(named: filename, bundle: bundle, localization: localization)
             viewModel.configure(with: faqs, topicOrder: topicOrder, localization: localization, appContext: appContext)
+            if let initialTopic {
+                viewModel.scrollToTopic(named: initialTopic) {
+                    FAQLocalizer.localizeTopicName($0, bundle: bundle, localization: localization)
+                }
+            }
         }
     }
 
