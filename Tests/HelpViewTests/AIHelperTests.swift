@@ -26,6 +26,24 @@ final class AIHelperTests: XCTestCase {
     override func tearDown() async throws {
         aiHelper = nil
         testFAQs = nil
+        HelpViewConfiguration.isAIEnabled = true
+    }
+
+    func testAIDisabledByConfigurationIsNeverAvailable() async {
+        HelpViewConfiguration.isAIEnabled = false
+        XCTAssertFalse(aiHelper.isAppleIntelligenceAvailable)
+
+        do {
+            _ = try await aiHelper.generateResponse(for: "How do I reset my password?")
+            XCTFail("generateResponse must throw when AI is disabled")
+        } catch AIHelperError.aiUnavailable {
+            // expected
+        } catch {
+            XCTFail("Unexpected error: \(error)")
+        }
+
+        // Keyword search still works without AI.
+        XCTAssertFalse(aiHelper.searchFAQs(query: "password").isEmpty)
     }
 
     // MARK: - Configuration Tests

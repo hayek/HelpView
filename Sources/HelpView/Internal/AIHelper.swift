@@ -28,6 +28,7 @@ class AIHelper {
     private static let logger = Logger(subsystem: "com.helpview", category: "AIHelper")
 
     var isAppleIntelligenceAvailable: Bool {
+        guard HelpViewConfiguration.isAIEnabled else { return false }
         #if canImport(FoundationModels)
         if #available(iOS 26.0, macOS 26.0, *) {
             if case .available = SystemLanguageModel.default.availability {
