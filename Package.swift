@@ -25,8 +25,11 @@ let package = Package(
         .testTarget(
             name: "HelpViewTests",
             dependencies: ["HelpView"],
+            // Copied one by one so they land at the top of the test bundle. Copying the
+            // folder nests it inside the bundle's own Resources with Swift 6.4's build system.
             resources: [
-                .copy("Resources")
+                .copy("Resources/test_faqs.json"),
+                .copy("Resources/test_faqs.plist")
             ]
         ),
     ]
