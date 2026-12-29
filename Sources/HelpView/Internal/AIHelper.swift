@@ -27,17 +27,30 @@ enum AIHelperError: LocalizedError {
 class AIHelper {
     private static let logger = Logger(subsystem: "com.helpview", category: "AIHelper")
 
-    var isAppleIntelligenceAvailable: Bool {
-        guard HelpViewConfiguration.isAIEnabled else { return false }
+    var isAppleIntelligenceAvailable: Bool { unavailabilityReason == nil }
+
+    /// Why HelpView is using keyword search instead of Apple Intelligence, or nil when AI can be used.
+    var unavailabilityReason: String? {
+        guard HelpViewConfiguration.isAIEnabled else { return "HelpViewConfiguration.isAIEnabled is false" }
+        guard !modelFailedToRun else { return "the model failed to run" }
         #if canImport(FoundationModels)
         if #available(iOS 26.0, macOS 26.0, *) {
-            if case .available = SystemLanguageModel.default.availability {
-                return true
+            switch SystemLanguageModel.default.availability {
+            case .available: return nil
+            case .unavailable(.deviceNotEligible): return "this device doesn't support Apple Intelligence"
+            case .unavailable(.appleIntelligenceNotEnabled): return "Apple Intelligence is turned off in Settings"
+            case .unavailable(.modelNotReady): return "the system reports that its model isn't ready"
+            case .unavailable(let reason): return "the model is unavailable (\(reason))"
             }
         }
         #endif
-        return false
+        return "it needs iOS 26, macOS 26 or visionOS 26"
     }
+
+    /// The system can report the model as available and still be unable to run it, for example
+    /// when its files are damaged. Set when that happens, so people aren't offered AI that
+    /// can't answer. Configuring again clears it.
+    private var modelFailedToRun = false
 
     private var faqs: [FAQ] = []
     private var appContext: String?
@@ -56,6 +69,10 @@ class AIHelper {
 
     func configure(with faqs: [FAQ], appContext: String? = nil) {
         self.faqs = faqs
+        modelFailedToRun = false
+        if let reason = unavailabilityReason {
+            Self.logger.notice("Using keyword search instead of Apple Intelligence: \(reason, privacy: .public)")
+        }
         if let appContext, !appContext.isEmpty {
             self.appContext = appContext.count > Self.maxAppContextCharacters
                 ? String(appContext.prefix(Self.maxAppContextCharacters)) + "…"
@@ -164,12 +181,37 @@ class AIHelper {
             } catch let error as AIHelperError {
                 throw error
             } catch {
+                recordFailure(error)
                 throw AIHelperError.generationFailed(underlying: error)
             }
         }
         #endif
 
         throw AIHelperError.aiUnavailable
+    }
+
+    /// Logs why the model couldn't answer, and stops offering AI if it can't run at all.
+    func recordFailure(_ error: Error) {
+        guard !(error is CancellationError) else { return }
+        let nsError = error as NSError
+        // The full error may quote the user's question, so it stays private in the log.
+        Self.logger.error("Apple Intelligence couldn't answer: \(nsError.localizedDescription, privacy: .public) [\(nsError.domain, privacy: .public) \(nsError.code, privacy: .public)] \(String(reflecting: error), privacy: .private)")
+        if Self.meansModelCannotRun(error) { modelFailedToRun = true }
+    }
+
+    /// Whether an error means the model can't run at all, rather than that it couldn't answer one question.
+    static func meansModelCannotRun(_ error: Error) -> Bool {
+        #if canImport(FoundationModels)
+        if #available(iOS 26.0, macOS 26.0, *),
+           case LanguageModelSession.GenerationError.assetsUnavailable = error {
+            return true
+        }
+        #endif
+        // Matched by name because these types only exist in the iOS 27 SDK. Code -1 is how
+        // Foundation Models passes on system failures it has no error case for.
+        let nsError = error as NSError
+        return nsError.domain == "FoundationModels.SystemLanguageModel.Error"
+            || (nsError.domain.hasPrefix("FoundationModels.") && nsError.code == -1)
     }
 
     /// English stop words filtered out of queries before scoring.

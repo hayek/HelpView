@@ -21,6 +21,17 @@ Otherwise HelpView uses keyword search. It also falls back to keyword search if 
 
 The model is told to decline questions that have nothing to do with your app.
 
+## If AI isn't being used
+
+HelpView logs the reason. In Xcode's console or the Console app, filter by the subsystem `com.helpview`:
+
+- "Using keyword search instead of Apple Intelligence: …" appears when help opens and AI can't be used.
+- "Apple Intelligence couldn't answer: …" appears when a question fails, with Apple's error.
+
+If the model turns out not to run at all, HelpView switches to keyword search until help is opened again.
+
+The iOS Simulator uses your Mac's model, so AI has to work on the Mac first.
+
 ## Turning it off
 
 ```swift

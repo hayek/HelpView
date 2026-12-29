@@ -1,3 +1,7 @@
+#if canImport(FoundationModels)
+import FoundationModels
+#endif
+import OSLog
 import XCTest
 @testable import HelpView
 
@@ -272,5 +276,90 @@ final class AIHelperTests: XCTestCase {
         XCTAssertNotNil(firstResult.id)
         XCTAssertFalse(firstResult.title.isEmpty)
         XCTAssertFalse(firstResult.details.isEmpty)
+    }
+
+    // MARK: - Unavailability Reason Tests
+
+    func testTurningAIOffIsReportedAsTheReason() {
+        HelpViewConfiguration.isAIEnabled = false
+        defer { HelpViewConfiguration.isAIEnabled = true }
+
+        XCTAssertEqual(AIHelper().unavailabilityReason, "HelpViewConfiguration.isAIEnabled is false")
+    }
+
+    func testAIIsAvailableOnlyWhenThereIsNoReasonAgainstIt() {
+        let helper = AIHelper()
+
+        XCTAssertEqual(helper.isAppleIntelligenceAvailable, helper.unavailabilityReason == nil)
+    }
+
+    func testConfigureLogsWhyAIIsNotUsed() throws {
+        HelpViewConfiguration.isAIEnabled = false
+        defer { HelpViewConfiguration.isAIEnabled = true }
+        let store = try OSLogStore(scope: .currentProcessIdentifier)
+        let start = store.position(date: Date())
+
+        AIHelper().configure(with: [])
+
+        let messages = try store.getEntries(at: start, matching: NSPredicate(format: "subsystem == 'com.helpview'")).map(\.composedMessage)
+        XCTAssertTrue(messages.contains { $0.contains("HelpViewConfiguration.isAIEnabled is false") }, "\(messages)")
+    }
+
+    // MARK: - Model Failure Tests
+
+    // These are the errors a Mac and the iOS Simulator returned when the model couldn't run.
+    private let modelBrokenErrors = [
+        NSError(domain: "FoundationModels.SystemLanguageModel.Error", code: 0),
+        NSError(domain: "FoundationModels.LanguageModelError", code: -1),
+    ]
+
+    func testAIStopsBeingOfferedOnceTheModelCannotRun() {
+        for error in modelBrokenErrors {
+            let helper = AIHelper()
+
+            helper.recordFailure(error)
+
+            XCTAssertEqual(helper.unavailabilityReason, "the model failed to run", "\(error)")
+        }
+    }
+
+    func testAFailureAboutOneQuestionKeepsAIOn() {
+        let helper = AIHelper()
+        let before = helper.unavailabilityReason
+
+        helper.recordFailure(NSError(domain: "FoundationModels.LanguageModelError", code: 2))
+        helper.recordFailure(URLError(.timedOut))
+
+        XCTAssertEqual(helper.unavailabilityReason, before)
+    }
+
+    #if canImport(FoundationModels)
+    @available(macOS 26.0, iOS 26.0, *)
+    func testGenerationErrorsOnlyTurnAIOffWhenAssetsAreMissing() {
+        let context = LanguageModelSession.GenerationError.Context(debugDescription: "")
+
+        XCTAssertTrue(AIHelper.meansModelCannotRun(LanguageModelSession.GenerationError.assetsUnavailable(context)))
+        XCTAssertFalse(AIHelper.meansModelCannotRun(LanguageModelSession.GenerationError.guardrailViolation(context)))
+        XCTAssertFalse(AIHelper.meansModelCannotRun(LanguageModelSession.GenerationError.exceededContextWindowSize(context)))
+    }
+    #endif
+
+    func testReopeningHelpTriesAIAgain() {
+        let helper = AIHelper()
+        helper.recordFailure(modelBrokenErrors[0])
+
+        helper.configure(with: testFAQs)
+
+        XCTAssertNotEqual(helper.unavailabilityReason, "the model failed to run")
+    }
+
+    func testModelFailuresAreLogged() throws {
+        let store = try OSLogStore(scope: .currentProcessIdentifier)
+        let start = store.position(date: Date())
+
+        AIHelper().recordFailure(modelBrokenErrors[1])
+
+        let messages = try store.getEntries(at: start, matching: NSPredicate(format: "subsystem == 'com.helpview'")).map(\.composedMessage)
+        XCTAssertTrue(messages.contains { $0.contains("FoundationModels.LanguageModelError -1") }, "\(messages)")
     }
 }
