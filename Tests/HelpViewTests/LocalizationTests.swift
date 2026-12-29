@@ -83,4 +83,28 @@ final class LocalizationTests: XCTestCase {
 
         XCTAssertNil(localized.topic, "Nil topic should remain nil after localization")
     }
+
+    // MARK: - Built-in String Catalog Tests
+
+    func testEveryBuiltInStringIsTranslatedIntoEveryLanguage() throws {
+        let catalogURL = URL(filePath: #filePath)
+            .deletingLastPathComponent()
+            .appending(path: "../../Sources/HelpView/Resources/Localizable.xcstrings")
+        let catalog = try JSONDecoder().decode(StringCatalog.self, from: Data(contentsOf: catalogURL))
+        let languages = Set(catalog.strings.values.flatMap { ($0.localizations ?? [:]).keys })
+
+        XCTAssertGreaterThan(languages.count, 1)
+        for (key, entry) in catalog.strings {
+            let missing = languages.subtracting((entry.localizations ?? [:]).keys)
+            XCTAssertTrue(missing.isEmpty, "\(key) is missing \(missing.sorted())")
+        }
+    }
+
+    private struct StringCatalog: Decodable {
+        struct Entry: Decodable {
+            struct Localization: Decodable {}
+            let localizations: [String: Localization]?
+        }
+        let strings: [String: Entry]
+    }
 }
