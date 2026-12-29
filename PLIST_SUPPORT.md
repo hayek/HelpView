@@ -4,11 +4,11 @@ HelpView now supports both **JSON** and **plist** file formats for storing FAQ d
 
 ## Automatic Format Detection
 
-The `FAQLoader` automatically detects and loads the correct format:
+HelpView finds the right format from the filename:
 
 ```swift
 // This will try app_help.json first, then app_help.plist
-HelpView(named: "app_help")
+HelpContentView(named: "app_help")
 ```
 
 The loader tries formats in this order:
@@ -22,7 +22,6 @@ The loader tries formats in this order:
 {
   "faqs": [
     {
-      "id": "UUID-STRING",
       "title": "Question text",
       "details": "Answer in markdown format",
       "topic": "Topic Name"
@@ -40,8 +39,6 @@ The loader tries formats in this order:
     <key>faqs</key>
     <array>
         <dict>
-            <key>id</key>
-            <string>UUID-STRING</string>
             <key>title</key>
             <string>Question text</string>
             <key>details</key>
@@ -58,7 +55,6 @@ The loader tries formats in this order:
 
 ### Plist Limitations
 - **No null values**: Plist format doesn't support null. Use empty strings (`""`) for optional fields like `topic`
-- **String UUIDs**: UUIDs must be stored as strings in plist files
 - **Empty strings treated as nil**: The FAQ decoder automatically converts empty strings to nil for optional fields
 
 ### JSON Benefits
@@ -104,25 +100,6 @@ with open('app_help.plist', 'wb') as f:
 plutil -convert json app_help.plist -o app_help.json
 ```
 
-## Usage Examples
-
-### Load Specific Format
-
-```swift
-// Load JSON explicitly
-let faqs = FAQLoader.loadFile(named: "app_help", format: .json)
-
-// Load plist explicitly
-let faqs = FAQLoader.loadFile(named: "app_help", format: .plist)
-```
-
-### Automatic Detection (Recommended)
-
-```swift
-// Tries .json first, then .plist
-let faqs = FAQLoader.load(named: "app_help")
-```
-
 ## Migration Guide
 
 If you're migrating from JSON to plist:
@@ -133,10 +110,3 @@ If you're migrating from JSON to plist:
 4. **Remove the JSON file** if you no longer need it (optional)
 
 The HelpView will automatically use the plist file if JSON is not found.
-
-## Example Files
-
-- `app_help.json` - JSON format example (included)
-- `app_help.plist` - Plist format example (included)
-
-Both files contain the same FAQ data and can be used interchangeably.

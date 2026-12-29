@@ -1,121 +1,37 @@
-# Apple Intelligence Integration
+# Apple Intelligence
 
-## ✅ Foundation Models Fully Enabled
+HelpView answers questions with Apple's on-device model through the Foundation Models framework. It answers from your FAQ file only, and nothing leaves the device.
 
-The HelpView framework is now using Apple's Foundation Models framework with full AI capabilities.
+## When it's used
 
-## 🧠 How the AI Works
+All of these must be true:
 
-### Availability Detection
-```swift
-var isAppleIntelligenceAvailable: Bool {
-    if case .available = SystemLanguageModel.default.availability {
-        return true
-    }
-    return false
-}
-```
+- iOS 26+, macOS 26+ or visionOS 26+
+- The device supports Apple Intelligence, it's turned on in Settings, and the model has finished downloading
+- `HelpViewConfiguration.isAIEnabled` is `true` (the default)
 
-The framework checks:
-- ✅ Device capability (A17 Pro or M1+)
-- ✅ Apple Intelligence enabled in Settings
-- ✅ Language model downloaded and ready
+Otherwise HelpView uses keyword search. It also falls back to keyword search if the model fails to answer.
 
-### AI Response Generation
+## How an answer is made
 
-When a user asks a question:
+1. **Pick the relevant FAQs.** The on-device model has a small context window, so HelpView ranks your FAQs against the question and sends the best 6. Each answer is cut to 1,200 characters. The titles of all FAQs are included too, for suggesting related questions.
+2. **Add your app context.** If you pass `appContext`, its first 600 characters help the model understand vague questions.
+3. **Generate.** Each question gets a new session, so earlier questions don't affect the answer. The model returns a typed `HelpResponse` with an answer and related FAQ titles.
+4. **Fill in related questions.** If the model names fewer than four, HelpView tops them up from its keyword ranking.
 
-1. **Context Building**: All FAQs are formatted into a context string
-2. **Session Creation**: `LanguageModelSession` with system prompt
-3. **Structured Generation**: Uses `@Generable` macro for typed responses
-4. **Answer Extraction**: Returns only the answer text
+The model is told to decline questions that have nothing to do with your app.
+
+## Turning it off
 
 ```swift
-let session = LanguageModelSession {
-    """
-    You are a helpful assistant that answers questions
-    based only on the provided FAQ information.
-
-    FAQ Information:
-    [All FAQs here...]
-    """
-}
-
-let response = try await session.respond(
-    to: userQuery,
-    generating: HelpResponse.self
-)
-
-return response.content.answer
+HelpViewConfiguration.isAIEnabled = false
 ```
 
-### Structured Response Model
+Set this before showing any HelpView UI. Use it where AI-generated content needs regulatory approval, such as the China mainland App Store.
 
-```swift
-@Generable
-struct HelpResponse {
-    @Guide(description: "A helpful, concise answer based only on FAQ information")
-    var answer: String
-}
-```
+## Getting better answers
 
-The `@Guide` attribute tells the model:
-- What kind of content to generate
-- How to format the response
-- Constraints on the answer
-
-## 🔄 Automatic Fallback
-
-When Apple Intelligence is **not available**:
-- Seamlessly switches to text-based search
-- Ranks results by keyword frequency
-- No error messages to user
-- Same UI, different icon (🔍 vs ✨)
-
-## 🎯 Benefits of This Approach
-
-1. **Privacy First**: All processing happens on-device
-2. **Fast**: 3B parameter model optimized for speed
-3. **Contextual**: AI understands FAQ context
-4. **Graceful**: Falls back automatically
-5. **No Network**: Works offline
-
-## 📊 AI Capabilities vs Search
-
-| Feature | Apple Intelligence | Search Fallback |
-|---------|-------------------|-----------------|
-| Natural language | ✅ | ❌ |
-| Understands intent | ✅ | ❌ |
-| Combines info | ✅ | ❌ |
-| Exact matches | ✅ | ✅ |
-| Works offline | ✅ | ✅ |
-| No setup required | ✅ | ✅ |
-
-## 🚀 Performance
-
-- **On-device processing**: <500ms typical response
-- **No network latency**: Works offline
-- **Structured output**: Type-safe responses
-- **Context-aware**: Considers all FAQs
-
-## 🔐 Privacy
-
-- Zero data leaves the device
-- No API keys or cloud services
-- Apple's privacy guarantees
-- User controls in Settings
-
-## 💡 Best Practices
-
-For optimal AI responses:
-1. Write clear, comprehensive FAQ answers
-2. Use descriptive question titles
-3. Include relevant keywords
-4. Provide context in answers
-5. Group related FAQs by topic
-
-The AI will use ALL this information to provide better answers!
-
----
-
-**Ready to use**: The framework is fully configured and will automatically use Apple Intelligence when available.
+- Write titles the way people ask: "How do I export my data?" rather than "Export".
+- Put the important part of each answer first, since long answers are cut.
+- Use the words your users would use, because ranking matches words in titles and answers.
+- Pass `appContext` with one or two sentences about what your app does.

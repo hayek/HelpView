@@ -4,67 +4,46 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-HelpViewExample is a demonstration iOS/macOS app that showcases the **HelpView** Swift Package. HelpView is a SwiftUI framework for adding AI-powered FAQ documentation to apps using Apple's Foundation Models (Apple Intelligence).
+HelpView is a Swift Package: a SwiftUI framework for adding AI-powered FAQ documentation to iOS, macOS and visionOS apps using Apple's Foundation Models (Apple Intelligence). The repository root is the package; there is no example app.
 
 ## Architecture
-
-### Dual Structure
-This project has two distinct parts:
-1. **Host App** (`HelpViewExample/`): Xcode iOS app that demonstrates HelpView integration
-2. **SPM Package** (`HelpViewExample/HelpView/`): The actual HelpView framework as a Swift Package embedded within the project
 
 ### HelpView Framework Components
 
 **Public API:**
 - `HelpViewButton.swift` - Button with sheet presentation: displays a question mark button that presents FAQs in a sheet
 - `HelpContentView.swift` - Embeddable content view: the help interface itself for custom navigation flows
+- `HelpViewConfiguration.swift` - App-wide settings (`isAIEnabled`)
 
-**Core Logic:**
+**Core Logic (`Internal/`):**
 - `Models.swift` - Contains `FAQ`, `Topic`, `FAQCollection`, and `HelpResponse` (with `@Generable` macro for Foundation Models)
 - `FAQLoader.swift` - Handles loading/parsing of FAQ data from JSON or plist files
 - `AIHelper.swift` - Manages Apple Intelligence integration via `SystemLanguageModel` and `LanguageModelSession`
 - `FAQListViewModel.swift` - View model managing FAQ state and user interactions
+- `Localization.swift` - Maps FAQ keys and topic names to `.xcstrings` translations
 - `ViewComponents.swift` - Internal UI components for displaying FAQs and AI responses
+- `AppleIntelligenceLoader.swift` - Loading animations
 
 **AI Integration Flow:**
 1. `AIHelper` detects Apple Intelligence availability via `SystemLanguageModel.default.availability`
-2. Creates a `LanguageModelSession` with all FAQ context in the system prompt
+2. Creates a new `LanguageModelSession` per question, with the most relevant FAQs in the system prompt
 3. Uses `@Generable` struct (`HelpResponse`) to generate structured, typed responses
 4. Falls back to text-based search when AI unavailable
 
 ## Building and Testing
 
-### Build the Example App
 ```bash
-# Build for simulator (iOS)
-xcodebuild -scheme HelpViewExample -sdk iphonesimulator -destination 'platform=iOS Simulator,name=iPhone 16'
-
-# Run in simulator
-# Use Xcode or the mcp__XcodeBuildMCP tools
-```
-
-### Run Tests
-The Swift Package has a test suite in `HelpView/Tests/HelpViewTests/`:
-```bash
-cd HelpViewExample/HelpView
+swift build
 swift test
+
+# iOS and visionOS
+xcodebuild build -scheme HelpView -destination 'generic/platform=iOS'
+xcodebuild build -scheme HelpView -destination 'generic/platform=visionOS'
 ```
 
-Test files include:
-- `ModelsTests.swift` - Data model tests
-- `FAQLoaderTests.swift` - JSON/plist loading tests
-- `AIHelperTests.swift` - AI helper functionality tests
-- `FAQListViewModelTests.swift` - View model tests
+Tests are in `Tests/HelpViewTests/`. List each file in `Resources/` separately in `Package.swift`: copying the whole folder nests it where `Bundle.module` can't find the files.
 
-### Clean Build
-```bash
-# Clean Xcode derived data
-rm -rf build/
-
-# Clean Swift Package build
-cd HelpViewExample/HelpView
-swift package clean
-```
+Every string in `Sources/HelpView/Resources/Localizable.xcstrings` must be translated into all 31 languages; a test checks this.
 
 ## FAQ Data Format
 
@@ -73,9 +52,9 @@ HelpView supports both JSON and plist formats. Files must be in the app bundle.
 **Structure:**
 ```json
 {
+  "topics": ["Optional Section Order"],
   "faqs": [
     {
-      "id": "uuid-string",
       "title": "Question text",
       "details": "Answer with **Markdown** support",
       "topic": "Optional Topic Name"
@@ -89,9 +68,9 @@ HelpView supports both JSON and plist formats. Files must be in the app bundle.
 ## Key Technical Details
 
 ### Platform Requirements
-- iOS 17+, macOS 14+ (base framework)
-- iOS 26+, macOS 26+ (for Apple Intelligence features)
-- Swift 6.2+
+- iOS 17+, macOS 14+, visionOS 26+ (base framework)
+- iOS 26+, macOS 26+, visionOS 26+ (for Apple Intelligence features)
+- Xcode 26+ (Swift 6.2+)
 - Foundation Models framework (for AI features)
 
 ### Apple Intelligence Integration
@@ -110,28 +89,14 @@ HelpView supports both JSON and plist formats. Files must be in the app bundle.
 ## Project Structure
 
 ```
-HelpViewExample/
-├── HelpViewExample.xcodeproj/        # Main Xcode project
-├── HelpViewExample/                  # Host app
-│   ├── HelpViewExampleApp.swift
-│   ├── ContentView.swift             # Demo integration
-│   ├── app_help.json                 # Sample FAQ data
-│   ├── app_help.plist               # Sample FAQ data (plist format)
-│   └── HelpView/                     # Embedded Swift Package
-│       ├── Package.swift
-│       ├── Sources/HelpView/         # Framework source
-│       └── Tests/HelpViewTests/      # Test suite
-├── SETUP_INSTRUCTIONS.md             # Setup guide
-├── AI_FEATURES.md                    # AI integration details
-└── PLIST_SUPPORT.md                  # Plist format documentation
+Package.swift
+Sources/HelpView/
+├── HelpViewButton.swift, HelpContentView.swift, HelpViewConfiguration.swift   # Public API
+├── Internal/                       # Everything else
+└── Resources/Localizable.xcstrings # Built-in UI strings
+Tests/HelpViewTests/                # Test suite and its FAQ files
+README.md, SETUP_INSTRUCTIONS.md, AI_FEATURES.md, PLIST_SUPPORT.md
 ```
-
-## Common Development Workflow
-
-1. **Modify the framework**: Edit files in `HelpViewExample/HelpView/Sources/HelpView/`
-2. **Test changes**: Run `swift test` in the `HelpView/` directory
-3. **See changes in app**: Build and run the HelpViewExample scheme in Xcode
-4. **Update FAQ data**: Modify `app_help.json` or `app_help.plist` in the app target
 
 ## Adding HelpView to Other Projects
 
@@ -153,7 +118,7 @@ import HelpView
 **Features:**
 - Displays a question mark button
 - Automatically presents help in a modal sheet
-- Includes a "Done" button for dismissal
+- Includes a close button
 - Perfect for toolbar placement
 
 ### 2. `HelpContentView` - Embeddable Content View (Custom Navigation)

@@ -1,6 +1,6 @@
 # HelpView
 
-A SwiftUI framework for adding AI-powered FAQ documentation to iOS and macOS apps using Apple Intelligence.
+A SwiftUI framework for adding AI-powered FAQ documentation to iOS, macOS and visionOS apps using Apple Intelligence.
 
 ![HelpView Demo](Demo.gif)
 
@@ -11,17 +11,16 @@ HelpView provides an easy-to-integrate help system that leverages Apple's Founda
 ## Features
 
 - 🤖 **AI-Powered Search**: Uses Apple Intelligence to understand natural language queries
-- 📱 **SwiftUI Native**: Built entirely in SwiftUI for modern iOS/macOS apps
+- 📱 **SwiftUI Native**: Built entirely in SwiftUI for iOS, macOS and visionOS apps
 - 🔄 **Automatic Fallback**: Gracefully degrades to text search when AI is unavailable
 - 📝 **Markdown Support**: Rich text formatting in FAQ answers
 - 📦 **Zero Dependencies**: Pure Swift Package with no external dependencies
 
 ## Requirements
 
-- iOS 17+ / macOS 15+
-- Swift 6.2+
-- Xcode 16+
-- Apple Intelligence (optional, for AI features - requires iOS 26+/macOS 26+ and compatible hardware)
+- iOS 17+ / macOS 14+ / visionOS 26+
+- Xcode 26+ (Swift 6.2+)
+- Apple Intelligence (optional, for AI features - requires iOS 26+/macOS 26+/visionOS 26+ and compatible hardware)
 
 ## Installation
 
@@ -30,7 +29,7 @@ HelpView provides an easy-to-integrate help system that leverages Apple's Founda
 Add HelpView to your project via Xcode:
 
 1. In Xcode, select **File → Add Package Dependencies...**
-2. Enter the repository URL: `https://github.com/yourusername/HelpView`
+2. Enter the repository URL: `https://github.com/hayek/HelpView`
 3. Select the version or branch
 4. Add to your target
 
@@ -38,7 +37,7 @@ Or add to your `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/yourusername/HelpView", from: "1.0.0")
+    .package(url: "https://github.com/hayek/HelpView", from: "1.0.0")
 ]
 ```
 
@@ -150,18 +149,25 @@ A ready-to-use help button that presents FAQ documentation in a sheet.
 
 ```swift
 public struct HelpViewButton: View {
-    public init(named filename: String, localization: String = "Localizable")
+    public init(
+        named filename: String,
+        bundle: Bundle = .main,
+        localization: String = "Localizable",
+        appContext: String? = nil
+    )
 }
 ```
 
 **Parameters:**
-- `named`: The FAQ filename (without extension) in your app bundle
+- `named`: The FAQ filename, without extension
+- `bundle`: The bundle holding the FAQ file and its translations (default: `.main`)
 - `localization`: The `.xcstrings` filename for translations (default: `"Localizable"`)
+- `appContext`: A short description of your app, so the AI can make sense of vague questions like "it's not working" (the first 600 characters are used)
 
 **Features:**
 - Displays a question mark button
 - Automatically presents help in a modal sheet
-- Includes a "Done" button for dismissal
+- Includes a close button
 - Perfect for toolbar placement
 
 **When to use:** Quick integration, toolbar buttons, or when you want modal presentation.
@@ -172,13 +178,22 @@ An embeddable help content view for custom navigation flows.
 
 ```swift
 public struct HelpContentView: View {
-    public init(named filename: String, localization: String = "Localizable")
+    public init(
+        named filename: String,
+        bundle: Bundle = .main,
+        localization: String = "Localizable",
+        appContext: String? = nil,
+        initialTopic: String? = nil
+    )
 }
 ```
 
 **Parameters:**
-- `named`: The FAQ filename (without extension) in your app bundle
+- `named`: The FAQ filename, without extension
+- `bundle`: The bundle holding the FAQ file and its translations (default: `.main`)
 - `localization`: The `.xcstrings` filename for translations (default: `"Localizable"`)
+- `appContext`: A short description of your app, so the AI can make sense of vague questions like "it's not working" (the first 600 characters are used)
+- `initialTopic`: A topic to open scrolled to, written exactly as in the FAQ file. Works in every language; unknown topics are ignored
 
 **Features:**
 - No modal presentation wrapper
@@ -188,23 +203,29 @@ public struct HelpContentView: View {
 
 **When to use:** Custom navigation flows, tab bars, NavigationLinks, or when you need more control over presentation.
 
+### `HelpViewConfiguration`
+
+App-wide settings. Set them before showing any HelpView UI.
+
+```swift
+HelpViewConfiguration.isAIEnabled = false
+```
+
+- `isAIEnabled`: Whether HelpView may use Apple Intelligence (default: `true`). When `false`, search uses keyword matching only. Use it where AI-generated content needs regulatory approval, such as the China mainland App Store.
+
+### Opening Help at a Topic
+
+Link straight to the relevant section, for example from an error screen:
+
+```swift
+HelpContentView(named: "app_help", initialTopic: "Troubleshooting")
+```
+
 ## Documentation
 
 - [Setup Instructions](SETUP_INSTRUCTIONS.md) - Detailed integration guide
 - [AI Features](AI_FEATURES.md) - How Apple Intelligence integration works
 - [Plist Support](PLIST_SUPPORT.md) - Using plist format for FAQ data
-
-## Example App
-
-The `Example/` directory contains a complete demo app showing both integration methods. To run it:
-
-```bash
-# Open the example project
-cd Example
-open HelpViewExample.xcodeproj
-```
-
-Then build and run the `HelpViewExample` scheme.
 
 ## FAQ Data Format
 
@@ -212,6 +233,7 @@ Then build and run the `HelpViewExample` scheme.
 
 ```json
 {
+  "topics": ["Getting Started", "Data Management"],
   "faqs": [
     {
       "title": "Question text",
@@ -228,6 +250,7 @@ See [PLIST_SUPPORT.md](PLIST_SUPPORT.md) for details on using plist files.
 
 ### Important Notes
 
+- `topics` is optional and sets the order of the sections; topics not listed follow alphabetically
 - The `id` field is auto-generated; don't include it in your JSON/plist
 - FAQs without a `topic` are grouped under "General"
 - Markdown is fully supported in the `details` field
@@ -295,7 +318,7 @@ HelpView's built-in UI strings are pre-translated into 31 languages. No action r
 HelpView uses Apple's Foundation Models framework to provide intelligent responses:
 
 1. **Availability Check**: Detects if Apple Intelligence is available on the device
-2. **Context Loading**: Loads all FAQ data and provides it as context to the AI
+2. **Context Selection**: Picks the FAQs most relevant to the question and gives them to the AI, along with every FAQ title
 3. **Natural Language Processing**: Understands user questions in natural language
 4. **Structured Responses**: Returns typed responses with relevant FAQ suggestions
 5. **Privacy First**: All processing happens on-device, no network required
