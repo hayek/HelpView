@@ -192,6 +192,44 @@ final class FAQListViewModelTests: XCTestCase {
                        "Should restore all topics")
     }
 
+    func testDeletingTheSearchTextRestoresAllTopics() async {
+        HelpViewConfiguration.isAIEnabled = false
+        defer { HelpViewConfiguration.isAIEnabled = true }
+        viewModel.configure(with: testFAQs)
+        viewModel.searchQuery = "password"
+        await viewModel.performSearch()
+        XCTAssertLessThan(viewModel.filteredTopics.count, viewModel.topics.count)
+
+        viewModel.searchQuery = ""
+
+        XCTAssertEqual(viewModel.filteredTopics.map(\.id), viewModel.topics.map(\.id))
+    }
+
+    func testDeletingTheSearchTextRemovesTheAIAnswer() {
+        viewModel.configure(with: testFAQs)
+        viewModel.searchQuery = "password"
+        viewModel.aiResponse = "Go to Settings."
+        viewModel.relatedFAQs = [testFAQs[0]]
+
+        viewModel.searchQuery = ""
+
+        XCTAssertTrue(viewModel.aiResponse.isEmpty)
+        XCTAssertTrue(viewModel.relatedFAQs.isEmpty)
+    }
+
+    func testEditingTheSearchTextKeepsCurrentResults() async {
+        HelpViewConfiguration.isAIEnabled = false
+        defer { HelpViewConfiguration.isAIEnabled = true }
+        viewModel.configure(with: testFAQs)
+        viewModel.searchQuery = "password"
+        await viewModel.performSearch()
+        let results = viewModel.filteredTopics.map(\.id)
+
+        viewModel.searchQuery = "passwor"
+
+        XCTAssertEqual(viewModel.filteredTopics.map(\.id), results)
+    }
+
     // MARK: - AI Helper Integration Tests
 
     func testAIHelperInitialization() {

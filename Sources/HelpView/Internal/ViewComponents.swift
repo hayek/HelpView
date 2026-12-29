@@ -574,10 +574,16 @@ struct SearchField: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
+        #if !os(macOS)
+        .frame(minHeight: 52)
+        #endif
         .background(
             Capsule(style: .continuous)
                 .fill(.regularMaterial)
         )
+        // The text field is only one line tall, so let the whole bar focus it.
+        .contentShape(Capsule(style: .continuous))
+        .onTapGesture { isFocused = true }
         .overlay(
             Capsule(style: .continuous)
                 .strokeBorder(

@@ -184,7 +184,7 @@ public struct HelpContentView: View {
     }
 
     public var body: some View {
-        ZStack(alignment: .bottom) {
+        ZStack {
             backgroundColor.ignoresSafeArea()
 
             Group {
@@ -194,15 +194,16 @@ public struct HelpContentView: View {
                     FAQListScrollView(viewModel: viewModel)
                 }
             }
+            #if os(iOS)
+            .scrollDismissesKeyboard(.immediately)
+            #endif
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                Color.clear.frame(height: 72)
+                SearchField(viewModel: viewModel)
+                    .shadow(color: .black.opacity(0.18), radius: 18, x: 0, y: 6)
+                    .shadow(color: .black.opacity(0.08), radius: 4, x: 0, y: 1)
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 16)
             }
-
-            SearchField(viewModel: viewModel)
-                .shadow(color: .black.opacity(0.18), radius: 18, x: 0, y: 6)
-                .shadow(color: .black.opacity(0.08), radius: 4, x: 0, y: 1)
-                .padding(.horizontal, 20)
-                .padding(.bottom, 16)
         }
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)

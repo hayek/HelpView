@@ -4,7 +4,12 @@ import SwiftUI
 @Observable
 class FAQListViewModel {
     var expandedFAQs: Set<UUID> = []
-    var searchQuery: String = ""
+    var searchQuery: String = "" {
+        didSet {
+            // Deleting the text ends the search, just like the clear button.
+            if searchQuery.isEmpty && !oldValue.isEmpty { resetResults() }
+        }
+    }
     var aiResponse: String = ""
     var relatedFAQs: [FAQ] = []
     var isLoadingAI: Bool = false
@@ -43,17 +48,13 @@ class FAQListViewModel {
     }
 
     func performSearch() async {
-        // Cancel any in-flight search
-        currentSearchTask?.cancel()
-
         guard !searchQuery.isEmpty else {
-            filteredTopics = topics
-            aiResponse = ""
-            relatedFAQs = []
-            expandedFAQs = [] // Collapse all FAQs
-            isLoadingAI = false
+            resetResults()
             return
         }
+
+        // Cancel any in-flight search
+        currentSearchTask?.cancel()
 
         // Collapse all FAQs when starting a new search
         expandedFAQs = []
@@ -111,8 +112,13 @@ class FAQListViewModel {
     }
 
     func clearSearch() {
-        currentSearchTask?.cancel()
         searchQuery = ""
+        resetResults()
+    }
+
+    /// Cancels any running search and shows every topic again, collapsed.
+    private func resetResults() {
+        currentSearchTask?.cancel()
         aiResponse = ""
         relatedFAQs = []
         expandedFAQs = []
